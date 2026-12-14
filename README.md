@@ -322,27 +322,27 @@ Todas as execuções processaram 500/500 com zero erros. Percentis pelo método 
 ## 🖼️ Evidências
 
 <p align="center">
-  <a href="docs/img/console-overview.png"><img src="docs/img/console-overview.png" width="860" alt="Console FleetCam: contadores por estado de conectividade e tabela de dispositivos"></a><br>
+  <a href="docs/img/console-overview.png"><img src="docs/img/console-overview.png" width="100%" alt="Console FleetCam: contadores por estado de conectividade e tabela de dispositivos"></a><br>
   <sub>Console de operação: contadores por estado, backlog do outbox e eventos não processados, e tabela de devices com conectividade, armazenamento e captura como dimensões separadas. Dados sintéticos de benchmark e testes; os devices aparecem OFFLINE porque os testes terminaram.</sub>
 </p>
 
 <p align="center">
-  <a href="docs/img/console-incident.png"><img src="docs/img/console-incident.png" width="860" alt="Investigação de incidente de armazenamento com abertura e recuperação"></a><br>
+  <a href="docs/img/console-incident.png"><img src="docs/img/console-incident.png" width="100%" alt="Investigação de incidente de armazenamento com abertura e recuperação"></a><br>
   <sub>Incidente STORAGE aberto por WRITE_ERROR e fechado por recuperação, com timeline. O console diz explicitamente que o sinal não confirma causa raiz.</sub>
 </p>
 
 <p align="center">
-  <a href="docs/img/console-timeline.png"><img src="docs/img/console-timeline.png" width="860" alt="Timeline de um dispositivo com horário de origem, recebimento, processamento e trace"></a><br>
+  <a href="docs/img/console-timeline.png"><img src="docs/img/console-timeline.png" width="100%" alt="Timeline de um dispositivo com horário de origem, recebimento, processamento e trace"></a><br>
   <sub>Timeline de um device: horário do relógio do device (origem), recebimento e processamento no servidor, e link para o trace de cada evento.</sub>
 </p>
 
 <p align="center">
-  <a href="docs/img/grafana-dashboard.png"><img src="docs/img/grafana-dashboard.png" width="860" alt="Painel Grafana com requisições, memória, outbox, DLT, incidentes, reentregas, evidências pendentes e lag"></a><br>
+  <a href="docs/img/grafana-dashboard.png"><img src="docs/img/grafana-dashboard.png" width="100%" alt="Painel Grafana com requisições, memória, outbox, DLT, incidentes, reentregas, evidências pendentes e lag"></a><br>
   <sub>Painel Grafana provisionado (1 h de testes). Os picos de lag do consumidor correspondem às rajadas de benchmark e ao crash test.</sub>
 </p>
 
 <p align="center">
-  <a href="docs/img/jaeger-trace.png"><img src="docs/img/jaeger-trace.png" width="860" alt="Trace no Jaeger ligando HTTP de ingestão ao recebimento Kafka"></a><br>
+  <a href="docs/img/jaeger-trace.png"><img src="docs/img/jaeger-trace.png" width="100%" alt="Trace no Jaeger ligando HTTP de ingestão ao recebimento Kafka"></a><br>
   <sub>Trace no Jaeger gerado por <code>tracing_check.py</code>: POST de ingestão (70,7 ms) e recebimento Kafka do mesmo evento (102,5 ms) no mesmo trace. O <code>traceparent</code> é gravado no outbox e propagado no header Kafka. O intervalo entre os dois spans inclui a espera até o próximo ciclo do publicador (2 s).</sub>
 </p>
 
