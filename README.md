@@ -107,25 +107,42 @@ flowchart LR
 
 ### Sistema
 
-```text
-câmera (simulada) ──► POST /api/v1/ingest/heartbeat
-                         │  valida contrato v1, tenant, lifecycle
-                         │  INSERT ingest_events + INSERT outbox   (mesma transação)
-                         ▼
-                      202 accepted ── significa "persistido", não "processado"
-                         │
-         publicador (a cada 2 s, lotes de 50, commit por lote)
-                         ▼
-                  Kafka  fleetcam.ingestion.v1  (chave tenant:device)
-                         │
-         projetor: UPDATE processed_at + projeção na MESMA transação
-                         ├─ device_state (só avança: mesmo boot → seq maior)
-                         ├─ state_transitions
-                         └─ incidents + incident_timeline
-                         │  falha 3× → DLT → dead_letters → redrive auditado
-                         ▼
-      monitor de conectividade (10 s): último heartbeat ACEITO → OFFLINE/RECOVERING
+```mermaid
+flowchart TB
+    cam["Câmera (simulada)"]
+    api["API de ingestão<br/>contrato v1 · tenant · lifecycle"]
+    db[("ingest_events + outbox<br/>mesma transação")]
+    pub["Publicador<br/>a cada 2 s · lotes de 50"]
+    kafka["Kafka<br/>fleetcam.ingestion.v1"]
+    proj["Projetor<br/>processed_at + projeção"]
+    subgraph proje["Projeções"]
+        ds["device_state"]
+        st["state_transitions"]
+        inc["incidents + incident_timeline"]
+    end
+    dlt["DLT → dead_letters<br/>redrive auditado"]
+    mon["Monitor de conectividade<br/>a cada 10 s"]
+    cam -->|"POST /api/v1/ingest/heartbeat"| api
+    api -->|"202 accepted"| db
+    db --> pub
+    pub --> kafka
+    kafka --> proj
+    proj --> ds
+    proj --> st
+    proj --> inc
+    proj -.->|"falha 3×"| dlt
+    mon -->|"OFFLINE / RECOVERING"| ds
 ```
+
+| Etapa | Detalhe |
+|---|---|
+| Ingestão | `POST /api/v1/ingest/heartbeat` valida contrato v1, tenant e lifecycle; `INSERT ingest_events` + `INSERT outbox` na mesma transação |
+| 202 accepted | Significa "persistido", não "processado" |
+| Publicador | A cada 2 s, lotes de 50, commit por lote |
+| Kafka | Tópico `fleetcam.ingestion.v1`, chave `tenant:device` |
+| Projetor | `UPDATE processed_at` + projeção na MESMA transação: `device_state` (só avança: mesmo boot → seq maior), `state_transitions`, `incidents` + `incident_timeline` |
+| Falhas | 3× → DLT → `dead_letters` → redrive auditado |
+| Monitor | A cada 10 s, a partir do último heartbeat ACEITO → OFFLINE/RECOVERING |
 
 ### Módulos
 
@@ -155,16 +172,27 @@ Banco: 11 migrações Flyway em [`db/migration`](src/main/resources/db/migration
 7. **Conectividade.** Usa o último heartbeat **aceito**, então lag do consumidor não vira câmera offline. Depois de uma ausência, exige dois heartbeats para voltar a ONLINE. MAINTENANCE e DECOMMISSIONED suprimem alertas.
 8. **Evidência.** `POST /evidence/uploads` emite URL PUT de 5 min; `/confirm` confere tamanho, SHA-256 e assinatura PNG/JPEG e grava uma cópia verificada; `/access` emite URL GET de 5 min somente para evidência AVAILABLE. Uploads não confirmados em 900 s viram FAILED ([ADR 002](docs/decisions.md)).
 
-```text
-offline_reconnect (fluxo ponta a ponta da demo)
-simulador gera 3 heartbeats ──► spool local (cliente "desconectado" por N s)
-         │                                  API: device sem sinal → SUSPECT (35 s) → OFFLINE (65 s)
-         │                                  incidente CONNECTIVITY aberto
-         ▼ reconexão
-replay do spool ──► 202 accepted / duplicate ──► outbox ──► Kafka ──► projeção
-         │                                  2 heartbeats aceitos → RECOVERING → ONLINE
-         ▼                                  incidente fechado com RECOVERED na timeline
-spool vazio, ground_truth.jsonl × estado no banco
+`offline_reconnect` (fluxo ponta a ponta da demo):
+
+```mermaid
+flowchart TB
+    sim["Simulador gera 3 heartbeats"]
+    spool["Spool local<br/>cliente desconectado por N s"]
+    sus["API: device sem sinal<br/>SUSPECT 35 s → OFFLINE 65 s"]
+    inc["Incidente CONNECTIVITY aberto"]
+    rep["Replay do spool"]
+    pipe["outbox → Kafka → projeção"]
+    rec["2 heartbeats aceitos<br/>RECOVERING → ONLINE"]
+    fech["Incidente fechado<br/>RECOVERED na timeline"]
+    fim["Spool vazio<br/>ground_truth.jsonl × estado no banco"]
+    sim --> spool
+    spool -.-> sus
+    sus --> inc
+    spool -->|"reconexão"| rep
+    rep -->|"202 accepted / duplicate"| pipe
+    pipe --> rec
+    rec --> fech
+    rep --> fim
 ```
 
 ---
@@ -216,10 +244,27 @@ Dois exemplos medidos no laboratório:
 
 ## 🧪 Desenvolvimento Experimental
 
-```text
-escopo e gates M0–M5 → contrato v1 e ADR 001 → núcleo Kotlin (ingestão/outbox/projeção)
-→ simulador + checks contra o Compose → DLT/redrive → saúde e incidentes → evidência S3
-→ tracing e métricas → adapter VisionBrain e console → fechamento dos gates (v0.2)
+```mermaid
+flowchart TB
+    n0["Escopo e gates M0–M5"]
+    n1["Contrato v1 e ADR 001"]
+    n2["Núcleo Kotlin<br/>ingestão · outbox · projeção"]
+    n3["Simulador + checks<br/>contra o Compose"]
+    n4["DLT / redrive"]
+    n5["Saúde e incidentes"]
+    n6["Evidência S3"]
+    n7["Tracing e métricas"]
+    n8["Adapter VisionBrain<br/>e console"]
+    n9["Fechamento dos gates (v0.2)"]
+    n0 --> n1
+    n1 --> n2
+    n2 --> n3
+    n3 --> n4
+    n4 --> n5
+    n5 --> n6
+    n6 --> n7
+    n7 --> n8
+    n8 --> n9
 ```
 
 ### Achados reais (não plantados)
@@ -359,17 +404,26 @@ Todas as execuções processaram 500/500 com zero erros. Percentis pelo método 
 
 ## 🔭 Visão de Longo Prazo
 
-```text
-v0.2  laboratório local: monólito modular, 1 host, 1 publicador, frota sintética
-  ↓
-v0.3  consumidor em lote + benchmark com N devices e várias execuções no CI
-  ↓
-v0.4  claim concorrente do outbox (várias instâncias) + identidade por dispositivo (mTLS)
-  ↓
-v0.5  um diferencial aprofundado: ESP32-CAM físico OU live stream (MediaMTX/FFmpeg) com latência medida
-  ↓
-v1.0  rollout de firmware simulado com detecção de regressão por coorte
+```mermaid
+flowchart TB
+    n0["v0.2 laboratório local"]
+    n1["v0.3 lote + benchmark"]
+    n2["v0.4 outbox concorrente + mTLS"]
+    n3["v0.5 diferencial aprofundado"]
+    n4["v1.0 rollout de firmware"]
+    n0 --> n1
+    n1 --> n2
+    n2 --> n3
+    n3 --> n4
 ```
+
+| Versão | Detalhe |
+|---|---|
+| v0.2 | Laboratório local: monólito modular, 1 host, 1 publicador, frota sintética |
+| v0.3 | Consumidor em lote + benchmark com N devices e várias execuções no CI |
+| v0.4 | Claim concorrente do outbox (várias instâncias) + identidade por dispositivo (mTLS) |
+| v0.5 | Um diferencial aprofundado: ESP32-CAM físico OU live stream (MediaMTX/FFmpeg) com latência medida |
+| v1.0 | Rollout de firmware simulado com detecção de regressão por coorte |
 
 ---
 
