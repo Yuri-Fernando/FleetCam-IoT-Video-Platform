@@ -88,50 +88,26 @@ O projeto começou com um documento de escopo próprio (não versionado) que aud
 
 ```mermaid
 flowchart LR
-    S[Simulador de frota<br/>Python] -->|HTTP + X-API-Key| A
-    V[VisionBrain adapter<br/>webhook + spool SQLite] -->|HTTP| A
-    subgraph API[API Kotlin / Spring Boot]
-      A[Ingestão e validação] -->|1 transação| P[(PostgreSQL<br/>ingest_events + outbox)]
-      PUB[Publicador do outbox] --> P
-      PROJ[Projetor idempotente] --> P
-      CM[Monitor de conectividade] --> P
-      EV[Evidências + reconciliação] --> O[(SeaweedFS S3)]
-    end
-    PUB -->|at-least-once| K[[Kafka<br/>fleetcam.ingestion.v1]]
-    K --> PROJ
-    K -->|falhas após retry| D[[DLT]] --> P
-    C[Console React<br/>nginx] -->|/api| A
-    M[Prometheus + Grafana] -->|/actuator/prometheus| A
-    A -.->|OTLP| J[Jaeger]
+    IN["Simulador de frota<br/>VisionBrain adapter"] -->|"HTTP + API key"| A["API Spring Boot<br/>ingestão e validação"]
+    A --> P[("PostgreSQL<br/>eventos + outbox")]
+    P --> K[["Kafka<br/>at-least-once"]]
+    K --> PR["Projetor idempotente<br/>DLT após retry"]
+    PR --> P
+    A --> O[("SeaweedFS S3<br/>evidências")]
+    C["Console React"] --> A
+    M["Prometheus · Grafana<br/>Jaeger"] -.-> A
 ```
 
 ### Sistema
 
 ```mermaid
-flowchart TB
-    cam["Câmera (simulada)"]
-    api["API de ingestão<br/>contrato v1 · tenant · lifecycle"]
-    db[("ingest_events + outbox<br/>mesma transação")]
-    pub["Publicador<br/>a cada 2 s · lotes de 50"]
-    kafka["Kafka<br/>fleetcam.ingestion.v1"]
-    proj["Projetor<br/>processed_at + projeção"]
-    subgraph proje["Projeções"]
-        ds["device_state"]
-        st["state_transitions"]
-        inc["incidents + incident_timeline"]
-    end
-    dlt["DLT → dead_letters<br/>redrive auditado"]
-    mon["Monitor de conectividade<br/>a cada 10 s"]
-    cam -->|"POST /api/v1/ingest/heartbeat"| api
-    api -->|"202 accepted"| db
-    db --> pub
-    pub --> kafka
-    kafka --> proj
-    proj --> ds
-    proj --> st
-    proj --> inc
-    proj -.->|"falha 3×"| dlt
-    mon -->|"OFFLINE / RECOVERING"| ds
+flowchart LR
+    cam["Câmera<br/>(simulada)"] -->|"POST heartbeat"| api["API de ingestão<br/>contrato v1"]
+    api -->|"202 · mesma transação"| db[("eventos + outbox")]
+    db --> pub["Publicador<br/>2 s · lotes de 50"] --> kafka[["Kafka"]] --> proj["Projetor"]
+    proj --> pj["Projeções<br/>estado · transições · incidentes"]
+    proj -.->|"falha 3×"| dlt["DLT<br/>redrive auditado"]
+    mon["Monitor<br/>a cada 10 s"] -->|"OFFLINE / RECOVERING"| pj
 ```
 
 | Etapa | Detalhe |
