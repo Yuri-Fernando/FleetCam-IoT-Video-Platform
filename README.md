@@ -592,7 +592,7 @@ O check integrado analisa um quadro preto sintético pelas regras reais de **qua
 
 ```text
 .
-├── src/main/kotlin/io/fleetcam/   # API, ingestão, outbox, projetor, evidências, métricas
+├── src/main/kotlin/io/fleetcam/   # API, ingestão, outbox, evidências
 ├── src/main/resources/            # application.yaml + 11 migrações Flyway
 ├── src/test/kotlin/io/fleetcam/   # StoragePolicyTest, RedeliveryTest (Testcontainers)
 ├── simulator/                     # frota sintética, 17 checks de integração, benchmark
@@ -602,9 +602,9 @@ O check integrado analisa um quadro preto sintético pelas regras reais de **qua
 ├── config/                        # SeaweedFS S3 local
 ├── sql/investigation.sql          # consultas de backlog e coorte de firmware
 ├── scripts/demo.ps1               # demonstração com um comando
-├── scripts/data-model/            # laboratório Flyway V1→V11, ferramentas de catálogo, testes
-├── docs/                          # ADRs, validação, benchmark, runbook, SLO, ameaças, contrato, imagens
-│   └── data-model/                # modelos, dicionário, revisão de DDL, evolução, proposta V12, gerados
+├── scripts/data-model/            # laboratório Flyway V1→V11
+├── docs/                          # ADRs, benchmark, runbook, SLO, ameaças
+│   └── data-model/                # modelos, dicionário, DDL, proposta V12
 ├── compose.yaml · Dockerfile · Dockerfile.test · build.gradle.kts
 └── .github/workflows/ci.yml
 ```
