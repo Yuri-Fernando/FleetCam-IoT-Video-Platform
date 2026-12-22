@@ -151,7 +151,7 @@ Banco: 11 migrações Flyway em [`db/migration`](src/main/resources/db/migration
 `offline_reconnect` (fluxo ponta a ponta da demo):
 
 ```mermaid
-flowchart TB
+flowchart LR
     sim["Simulador gera 3 heartbeats"]
     spool["Spool local<br/>cliente desconectado por N s"]
     sus["API: device sem sinal<br/>SUSPECT 35 s → OFFLINE 65 s"]
@@ -222,25 +222,17 @@ Dois exemplos medidos no laboratório:
 
 ```mermaid
 flowchart TB
-    n0["Escopo e gates M0–M5"]
-    n1["Contrato v1 e ADR 001"]
-    n2["Núcleo Kotlin<br/>ingestão · outbox · projeção"]
-    n3["Simulador + checks<br/>contra o Compose"]
-    n4["DLT / redrive"]
-    n5["Saúde e incidentes"]
-    n6["Evidência S3"]
-    n7["Tracing e métricas"]
-    n8["Adapter VisionBrain<br/>e console"]
-    n9["Fechamento dos gates (v0.2)"]
-    n0 --> n1
-    n1 --> n2
-    n2 --> n3
-    n3 --> n4
-    n4 --> n5
-    n5 --> n6
-    n6 --> n7
-    n7 --> n8
-    n8 --> n9
+    subgraph R1[" "]
+        direction LR
+        n0["Escopo e gates M0–M5"] --> n1["Contrato v1 e ADR 001"] --> n2["Núcleo Kotlin<br/>ingestão · outbox · projeção"] --> n3["Simulador + checks<br/>contra o Compose"] --> n4["DLT / redrive"]
+    end
+    subgraph R2[" "]
+        direction LR
+        n5["Saúde e incidentes"] --> n6["Evidência S3"] --> n7["Tracing e métricas"] --> n8["Adapter VisionBrain<br/>e console"] --> n9["Fechamento dos gates (v0.2)"]
+    end
+    R1 --> R2
+    style R1 fill:none,stroke:none
+    style R2 fill:none,stroke:none
 ```
 
 ### Achados reais (não plantados)
@@ -381,16 +373,8 @@ Todas as execuções processaram 500/500 com zero erros. Percentis pelo método 
 ## 🔭 Visão de Longo Prazo
 
 ```mermaid
-flowchart TB
-    n0["v0.2 laboratório local"]
-    n1["v0.3 lote + benchmark"]
-    n2["v0.4 outbox concorrente + mTLS"]
-    n3["v0.5 diferencial aprofundado"]
-    n4["v1.0 rollout de firmware"]
-    n0 --> n1
-    n1 --> n2
-    n2 --> n3
-    n3 --> n4
+flowchart LR
+    n0["v0.2 laboratório local"] --> n1["v0.3 lote + benchmark"] --> n2["v0.4 outbox concorrente + mTLS"] --> n3["v0.5 diferencial aprofundado"] --> n4["v1.0 rollout de firmware"]
 ```
 
 | Versão | Detalhe |
@@ -567,22 +551,21 @@ O check integrado analisa um quadro preto sintético pelas regras reais de **qua
 ## 📁 Estrutura do repositório
 
 ```text
-.
-├── src/main/kotlin/io/fleetcam/   # API, ingestão, outbox, evidências
-├── src/main/resources/            # application.yaml + 11 migrações Flyway
-├── src/test/kotlin/io/fleetcam/   # StoragePolicyTest, RedeliveryTest (Testcontainers)
-├── simulator/                     # frota sintética, 17 checks de integração, benchmark
-├── adapters/                      # VisionBrain → FleetCam, upload de snapshot
-├── frontend/                      # console React + nginx (proxy /api)
-├── observability/                 # Prometheus, alertas, Grafana provisionado
-├── config/                        # SeaweedFS S3 local
-├── sql/investigation.sql          # consultas de backlog e coorte de firmware
-├── scripts/demo.ps1               # demonstração com um comando
-├── scripts/data-model/            # laboratório Flyway V1→V11
-├── docs/                          # ADRs, benchmark, runbook, SLO, ameaças
-│   └── data-model/                # modelos, dicionário, DDL, proposta V12
-├── compose.yaml · Dockerfile · Dockerfile.test · build.gradle.kts
-└── .github/workflows/ci.yml
+FleetCam-IoT-Video-Platform/
+├── src/
+│   ├── main/kotlin/        # io/fleetcam: API, ingestão, outbox, evidências
+│   ├── main/resources/     # application.yaml + 11 migrações Flyway
+│   └── test/kotlin/        # StoragePolicyTest, RedeliveryTest (Testcontainers)
+├── simulator/              # frota sintética, 17 checks de integração, benchmark
+├── adapters/               # VisionBrain → FleetCam, upload de snapshot
+├── frontend/               # console React + nginx (proxy /api)
+├── observability/          # Prometheus, alertas, Grafana provisionado
+├── config/                 # SeaweedFS S3 local
+├── sql/                    # investigation.sql: backlog e coorte de firmware
+├── scripts/                # demo.ps1 (um comando) · data-model/ (laboratório Flyway V1→V11)
+├── docs/                   # ADRs, benchmark, runbook, SLO, ameaças · data-model/ · img/
+├── .github/workflows/      # ci.yml
+└── compose.yaml · Dockerfile · Dockerfile.test · build.gradle.kts · CHANGELOG.md · LICENSE
 ```
 
 **Não versionado** (`.gitignore`): `simulator/output/` (resultados de execução, regeneráveis), `build/`, `.gradle/`, `node_modules/`, `.playwright-cli/`, `.env`, logs, bancos SQLite locais e o documento de escopo/brainstorm pessoal que originou o projeto.
