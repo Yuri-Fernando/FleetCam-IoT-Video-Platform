@@ -101,13 +101,19 @@ flowchart LR
 ### Sistema
 
 ```mermaid
-flowchart LR
-    cam["Câmera<br/>(simulada)"] -->|"POST heartbeat"| api["API de ingestão<br/>contrato v1"]
-    api -->|"202 · mesma transação"| db[("eventos + outbox")]
-    db --> pub["Publicador<br/>2 s · lotes de 50"] --> kafka[["Kafka"]] --> proj["Projetor"]
-    proj --> pj["Projeções<br/>estado · transições · incidentes"]
-    proj -.->|"falha 3×"| dlt["DLT<br/>redrive auditado"]
-    mon["Monitor<br/>a cada 10 s"] -->|"OFFLINE / RECOVERING"| pj
+flowchart TB
+    subgraph R1["Ingestão"]
+        direction LR
+        cam["Câmera<br/>(simulada)"] -->|"POST heartbeat"| api["API de ingestão<br/>contrato v1"] -->|"202 · mesma transação"| db[("eventos + outbox")]
+    end
+    subgraph R2["Publicação e projeção"]
+        direction LR
+        pub["Publicador<br/>2 s · lotes de 50"] --> kafka[["Kafka"]] --> proj["Projetor"] --> pj["Projeções<br/>estado · transições<br/>incidentes"]
+        proj -.->|"falha 3×"| dlt["DLT<br/>redrive auditado"]
+    end
+    mon["Monitor a cada 10 s<br/>OFFLINE / RECOVERING"]
+    R1 --> R2
+    mon --> R2
 ```
 
 | Etapa | Detalhe |
@@ -151,24 +157,17 @@ Banco: 11 migrações Flyway em [`db/migration`](src/main/resources/db/migration
 `offline_reconnect` (fluxo ponta a ponta da demo):
 
 ```mermaid
-flowchart LR
-    sim["Simulador gera 3 heartbeats"]
-    spool["Spool local<br/>cliente desconectado por N s"]
-    sus["API: device sem sinal<br/>SUSPECT 35 s → OFFLINE 65 s"]
-    inc["Incidente CONNECTIVITY aberto"]
-    rep["Replay do spool"]
-    pipe["outbox → Kafka → projeção"]
-    rec["2 heartbeats aceitos<br/>RECOVERING → ONLINE"]
-    fech["Incidente fechado<br/>RECOVERED na timeline"]
-    fim["Spool vazio<br/>ground_truth.jsonl × estado no banco"]
-    sim --> spool
-    spool -.-> sus
-    sus --> inc
-    spool -->|"reconexão"| rep
-    rep -->|"202 accepted / duplicate"| pipe
-    pipe --> rec
-    rec --> fech
-    rep --> fim
+flowchart TB
+    subgraph R1["Desconexão"]
+        direction LR
+        sim["Simulador gera<br/>3 heartbeats"] --> spool["Spool local<br/>cliente desconectado por N s"] -.-> sus["API: device sem sinal<br/>SUSPECT 35 s → OFFLINE 65 s"] --> inc["Incidente<br/>CONNECTIVITY aberto"]
+    end
+    subgraph R2["Reconexão"]
+        direction LR
+        rep["Replay do spool"] -->|"202 accepted / duplicate"| pipe["outbox → Kafka<br/>→ projeção"] --> rec["2 heartbeats aceitos<br/>RECOVERING → ONLINE"] --> fech["Incidente fechado<br/>RECOVERED na timeline"]
+        rep --> fim["Spool vazio<br/>ground_truth.jsonl<br/>× estado no banco"]
+    end
+    R1 -->|"reconexão"| R2
 ```
 
 ---
